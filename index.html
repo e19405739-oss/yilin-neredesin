@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Yılın neredesin? Geçen/kalan yüzde, hafta, gün, saniye canlı sayaç. Yılbaşı geri sayımı ve otomatik tema.">
+  <title>Yılın Neredesin?</title>
+  <style>
+    :root {
+      --bg: #0d0d0d;
+      --fg: #ffffff;
+      --accent: #00ff87;
+      --accent-rgb: 0, 255, 135;
+      --accent-dim: rgba(0, 255, 135, 0.15);
+      --card: rgba(255, 255, 255, 0.03);
+      --border: rgba(255, 255, 255, 0.08);
+      --muted: rgba(255, 255, 255, 0.5);
+      --focus: #00ff87;
+      --shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 60px rgba(0, 255, 135, 0.05);
+      --error-bg: rgba(255, 60, 60, 0.1);
+      --error-border: rgba(255, 60, 60, 0.3);
+      --error-fg: #ff6b6b;
+    }
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]) {
+        --bg: #f5f5f5;
+        --fg: #1a1a1a;
+        --accent: #00b362;
+        --accent-rgb: 0, 179, 98;
+        --accent-dim: rgba(0, 179, 98, 0.15);
+        --card: rgba(0, 0, 0, 0.04);
+        --border: rgba(0, 0, 0, 0.08);
+        --muted: rgba(26, 26, 26, 0.5);
+        --shadow: 0 10px 40px rgba(0, 0, 0, 0.1), 0 0 60px rgba(0, 179, 98, 0.1);
+        --error-bg: rgba(255, 60, 60, 0.1);
+        --error-border: rgba(255, 60, 60, 0.3);
+        --error-fg: #c00;
+      }
+    }
+    [data-theme="light"] {
+      --bg: #f5f5f5;
+      --fg: #1a1a1a;
+      --accent: #00b362;
+      --accent-rgb: 0, 179, 98;
+      --accent-dim: rgba(0, 179, 98, 0.15);
+      --card: rgba(0, 0, 0, 0.04);
+      --border: rgba(0, 0, 0, 0.08);
+      --muted: rgba(26, 26, 26, 0.5);
+      --shadow: 0 10px 40px rgba(0, 0, 0, 0.1), 0 0 60px rgba(0, 179, 98, 0.1);
+      --error-bg: rgba(255, 60, 60, 0.1);
+      --error-border: rgba(255, 60, 60, 0.3);
+      --error-fg: #c00;
+    }
+    [data-theme="dark"] {
+      --bg: #0d0d0d;
+      --fg: #ffffff;
+      --accent: #00ff87;
+      --accent-rgb: 0, 255, 135;
+      --accent-dim: rgba(0, 255, 135, 0.15);
+      --card: rgba(255, 255, 255, 0.03);
+      --border: rgba(255, 255, 255, 0.08);
+      --muted: rgba(255, 255, 255, 0.5);
+      --shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 60px rgba(0, 255, 135, 0.05);
+      --error-bg: rgba(255, 60, 60, 0.1);
+      --error-border: rgba(255, 60, 60, 0.3);
+      --error-fg: #ff6b6b;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; -webkit-font-smoothing: antialiased; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(1.5rem, 5vh, 3rem) 1rem;
+      overflow-x: hidden;
+      transition: background 0.6s ease, color 0.6s ease;
+    }
+    #canvas-bg { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; }
+    .container {
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+    header { margin-bottom: clamp(2rem, 5vh, 3rem); opacity: 0; transform: translateY(20px); animation: fadeUp 0.8s ease forwards; }
+    h1 {
+      font-size: clamp(2rem, 8vw, 3.5rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      background: linear-gradient(135deg, var(--fg) 0%, var(--muted) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle { color: var(--muted); font-size: clamp(0.9rem, 2.5vw, 1.1rem); margin-top: 0.5rem; font-weight: 400; }
+    main { display: flex; flex-direction: column; gap: 1.5rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(1.5rem, 4vw, 2rem);
+      backdrop-filter: blur(20px);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeUp 0.8s ease forwards;
+      transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+    }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 20px 50px rgba(0,0,0,0.3), 0 0 80px var(--accent-dim); border-color: var(--accent); }
+    .card:nth-child(1) { animation-delay: 0.1s; }
+    .card:nth-child(2) { animation-delay: 0.2s; }
+    .card:nth-child(3) { animation-delay: 0.3s; }
+    .progress-wrap { margin-bottom: 1.5rem; }
+    .progress-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.75rem; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+    .progress-value { color: var(--accent); font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; }
+    .progress-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; position: relative; }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #00cc6a);
+      border-radius: 3px;
+      width: 0%;
+      transition: width 1s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      position: relative;
+    }
+    .progress-fill::after {
+      content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 20px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6));
+      animation: shimmer 2s infinite;
+    }
+    @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    .countdown-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+    .unit { background: var(--accent-dim); border: 1px solid rgba(var(--accent-rgb), 0.2); border-radius: 14px; padding: 1rem 0.5rem; transition: transform 0.2s ease, background 0.2s ease; }
+    .unit:hover { transform: scale(1.05); background: rgba(var(--accent-rgb), 0.25); }
+    .unit-value { font-size: clamp(1.5rem, 5vw, 2.25rem); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--accent); font-family: 'SF Mono', 'Fira Code', monospace; }
+    .unit-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 0.25rem; font-weight: 500; }
+    .mode-toggle { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+    .mode-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.625rem 1.25rem;
+      border-radius: 100px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+    .mode-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    .mode-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .mode-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); box-shadow: 0 0 20px var(--accent-dim); }
+    .theme-toggle {
+      position: fixed; top: 1rem; right: 1rem; z-index: 10;
+      width: 44px; height: 44px; border-radius: 50%;
+      background: var(--card); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; backdrop-filter: blur(10px);
+      transition: transform 0.2s ease, background 0.3s ease, border-color 0.3s ease;
+    }
+    .theme-toggle:hover { transform: scale(1.1); border-color: var(--accent); }
+    .theme-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .theme-toggle svg { width: 20px; height: 20px; stroke: var(--fg); transition: stroke 0.3s ease, transform 0.3s ease; }
+    .theme-toggle .sun { display: none; }
+    [data-theme="light"] .theme-toggle .sun { display: block; }
+    [data-theme="light"] .theme-toggle .moon { display: none; }
+    footer { margin-top: clamp(2rem, 5vh, 3rem); color: var(--muted); font-size: 0.8rem; opacity: 0; animation: fadeUp 0.8s ease 0.4s forwards; }
+    footer a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; transition: border-color 0.2s; }
+    footer a:hover { border-color: var(--accent); }
+    .error-card { display: none; background: var(--error-bg); border-color: var(--error-border); color: var(--error-fg); }
+    .error-card.visible { display: block; animation: fadeUp 0.4s ease; }
+    @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+      .progress-fill::after { animation: none; }
+    }
+    @media (max-width: 480px) { .countdown-grid { gap: 0.5rem; } .unit { padding: 0.75rem 0.25rem; } }
+  </style>
+</head>
+<body>
+  <canvas id="canvas-bg" aria-hidden="true"></canvas>
+  <button class="theme-toggle" id="themeToggle" aria-label="Tema değiştir" title="Tema değiştir">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+  </button>
+  <div class="container">
+    <header>
+      <h1>Yılın Neredesin?</h1>
+      <p class="subtitle">Zamanın akışını canlı izle. Yüzde, hafta, gün, saniye.</p>
+    </header>
+    <main>
+      <article class="card" id="progressCard">
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span id="progressLabel">Yılın Geçen Yüzdesi</span>
+            <span class="progress-value" id="progressPercent">%0.00</span>
+          </div>
+          <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Yılın geçen yüzdesi" id="progressBar">
+            <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+          </div>
+        </div>
+        <p id="progressDetail" style="color: var(--muted); font-size: 0.9rem;">Hesaplanıyor...</p>
+      </article>
+      <article class="card" id="countdownCard">
+        <div class="countdown-grid" id="countdownGrid" role="timer" aria-label="Kalan süre">
+          <div class="unit"><div class="unit-value" id="weeks">0</div><div class="unit-label">Hafta</div></div>
+          <div class="unit"><div class="unit-value" id="days">0</div><div class="unit-label">Gün</div></div>
+          <div class="unit"><div class="unit-value" id="hours">0</div><div class="unit-label">Saat</div></div>
+          <div class="unit"><div class="unit-value" id="seconds">0</div><div class="unit-label">Saniye</div></div>
+        </div>
+        <div class="mode-toggle" style="margin-top: 1.5rem;" role="group" aria-label="Görünüm modu">
+          <button class="mode-btn active" data-mode="elapsed" aria-pressed="true">Geçen Süre</button>
+          <button class="mode-btn" data-mode="remaining" aria-pressed="false">Kalan Süre</button>
+          <button class="mode-btn" data-mode="newyear" aria-pressed="false">Yılbaşı Sayacı</button>
+        </div>
+      </article>
+      <article class="card error-card" id="errorCard" role="alert" aria-live="assertive">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 48px; height: 48px; margin-bottom: 1rem; opacity: 0.8;" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <h3 style="margin-bottom: 0.5rem;">Veri Alınamadı</h3>
+        <p id="errorMsg" style="font-size: 0.9rem;">Yerel hesaplama kullanılıyor. İnternet bağlantınızı kontrol edin.</p>
+      </article>
+    </main>
+    <footer>
+      <p>Yerel saat diliminizle hesaplanır. <a href="#" id="yearLink" aria-label="Yıl detayları">Yıl detayları</a></p>
+    </footer>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
